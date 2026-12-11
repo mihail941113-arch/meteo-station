@@ -1,35 +1,60 @@
-name: Build ESP32-C3 Firmware
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#include <Adafruit_AHTX0.h>
+#include <Adafruit_BMP280.h>
 
-on:
-  push:
-    branches: [ "main" ]
-  workflow_dispatch:
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+#define I2C_SDA 4
+#define I2C_SCL 5
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
+Adafruit_AHTX0 aht;
+Adafruit_BMP280 bmp;
 
-      - name: Install Arduino CLI
-        uses: arduino/setup-arduino-cli@v2
+void setup() {
+  Wire.begin(I2C_SDA, I2C_SCL);
 
-      - name: Setup ESP32 Core and Libraries
-        run: |
-          arduino-cli config init
-          URL=$(printf "https://github.io")
-          arduino-cli config set board_manager.additional_urls "$URL"
-          arduino-cli core update-index
-          arduino-cli core install esp32:esp32
-          arduino-cli lib install "Adafruit SSD1306" "Adafruit GFX Library" "Adafruit AHTX0" "Adafruit BMP280 Library"
+  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+    for (;;);
+  }
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
 
-      - name: Compile Sketch
-        run: |
-          mkdir -p build
-          arduino-cli compile --fqbn esp32:esp32:esp32c3 --output-dir build meteo-station.ino
+  aht.begin();
+  if (!bmp.begin(0x77)) {
+    bmp.begin(0x76);
+  }
+}
 
-      - name: Upload Firmware Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: esp32c3-meteo-firmware
-          path: build/*.bin
+void loop() {
+  sensors_event_t humidity, temp;
+  aht.getEvent(&humidity, &temp);
+  
+  float pressure_mmhg = bmp.readPressure() * 0.00750062;
+
+  display.clearDisplay();
+  
+  display.setTextSize(1);
+  display.setCursor(0, 0);
+  display.println("METEO STATION");
+
+  display.setTextSize(2);
+  display.setCursor(0, 16);
+  display.print(temp.temperature, 1);
+  display.println(" C");
+
+  display.setCursor(0, 34);
+  display.print(humidity.relative_humidity, 1);
+  display.println(" %");
+
+  display.setTextSize(1);
+  display.setCursor(0, 54);
+  display.print("Press: ");
+  display.print(pressure_mmhg, 1);
+  display.println(" mmHg");
+
+  display.display();
+  delay(2000);
+}
