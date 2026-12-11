@@ -17,9 +17,10 @@ jobs:
       - name: Setup ESP32 Core and Libraries
         run: |
           arduino-cli config init
-          PART1="https://githubusercontent.com"
-          PART2="/gh-pages/package_esp32_index.json"
-          arduino-cli config set board_manager.additional_urls "${PART1}${PART2}"
+          P1="https://espressif"
+          P2=".github.io/arduino-esp32"
+          P3="/package_esp32_index.json"
+          arduino-cli config set board_manager.additional_urls "${P1}${P2}${P3}"
           arduino-cli core update-index
           arduino-cli core install esp32:esp32
           arduino-cli lib install "Adafruit SSD1306" "Adafruit GFX Library" "Adafruit AHTX0" "Adafruit BMP280 Library"
